@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PathFinder AI</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1c2430; --muted: #5d6b7c;
+    --line: #dde2e9; --accent: #2f5fd0; --good: #1f7a4d; --warn: #b4531a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141a22; --card: #1d252f; --ink: #eef2f7; --muted: #9aa8b8;
+      --line: #2e3947; --accent: #7ea2ff; --good: #5fcf98; --warn: #f0a070;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.5; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 2px; }
+  h2 { font-size: 1.08rem; margin: 0 0 10px; }
+  h3 { font-size: 0.98rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+          padding: 16px; margin-bottom: 14px; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  label.first { margin-top: 0; }
+  input, select, textarea { width: 100%; padding: 10px 12px; font: inherit; color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  input[type=checkbox] { width: auto; margin-top: 5px; flex: none; }
+  input:focus, select:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; min-width: 0; }
+  button { font: inherit; font-weight: 600; padding: 12px 16px; border: 0; border-radius: 8px;
+           cursor: pointer; background: var(--accent); color: #fff; width: 100%; margin-top: 16px; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-top: 10px; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  nav { display: flex; gap: 6px; margin-bottom: 16px; }
+  nav button { margin: 0; padding: 10px 6px; background: var(--card); color: var(--ink);
+               border: 1px solid var(--line); font-size: 0.9rem; }
+  nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  nav button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .pill { display: inline-block; padding: 2px 10px; margin: 0 6px 6px 0; border-radius: 99px;
+          font-size: 0.85rem; border: 1px solid var(--line); }
+  .pill.good { color: var(--good); border-color: var(--good); }
+  .pill.warn { color: var(--warn); border-color: var(--warn); }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); }
+  .skillrow { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 0.92rem; }
+  .skillrow .name { width: 38%; } .skillrow .bar { flex: 1; }
+  .task { display: flex; gap: 8px; margin: 6px 0; font-weight: 400; }
+  .task.done span { text-decoration: line-through; color: var(--muted); }
+  .phase { margin-bottom: 14px; }
+  .phase:last-child { margin-bottom: 0; }
+  .big { font-size: 2rem; font-weight: 700; }
+  .error { color: var(--warn); font-weight: 600; }
+  .hidden { display: none; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>PathFinder AI</h1>
+  <p class="sub">From career confusion to a plan you can actually follow.</p>
+
+  <nav>
+    <button id="nav-profile" class="active">Profile</button>
+    <button id="nav-plan" disabled>My plan</button>
+    <button id="nav-progress" disabled>Progress</button>
+  </nav>
+
+  <!-- SCREEN 1: onboarding -->
+  <section id="screen-profile">
+    <div class="card">
+      <div class="row">
+        <div>
+          <label class="first" for="year">Year</label>
+          <select id="year"><option>1st year</option><option>2nd year</option><option>3rd year</option><option>4th year</option><option>Graduate</option></select>
+        </div>
+        <div>
+          <label class="first" for="branch">Branch</label>
+          <input id="branch" placeholder="B.Tech CSE">
+        </div>
+      </div>
+
+      <label for="interests">Interests</label>
+      <input id="interests" placeholder="e.g. AI, web apps, problem solving">
+
+      <label for="skills">Skills you have now</label>
+      <textarea id="skills" rows="2" placeholder="e.g. HTML, CSS, basic Python"></textarea>
+      <div class="hint">Be honest. It makes the plan better.</div>
+
+      <label for="goal">Target role</label>
+      <input id="goal" placeholder="e.g. Full Stack Developer. Leave empty if not sure.">
+
+      <div class="row">
+        <div><label for="level">Level</label>
+          <select id="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
+        <div><label for="hours">Hours/week</label><input id="hours" type="number" min="1" max="60" value="10"></div>
+        <div><label for="weeks">Weeks</label><input id="weeks" type="number" min="2" max="52" value="12"></div>
+      </div>
+
+      <label for="key">AI API key</label>
+      <input id="key" type="password" placeholder="Gemini key (AIza...) or Hugging Face token (hf_...)" autocomplete="off">
+      <div class="hint">Works with a Gemini or Hugging Face key. Stays in this tab only.</div>
+
+      <button id="go">Build my plan</button>
+      <button id="demo" class="secondary">Try with sample data (no key)</button>
+    </div>
+    <p id="status" class="hint"></p>
+  </section>
+
+  <!-- SCREEN 2: plan -->
+  <section id="screen-plan" class="hidden"></section>
+
+  <!-- SCREEN 3: progress -->
+  <section id="screen-progress" class="hidden"></section>
+</main>
+
+<script>
+  // Two providers are supported. The app picks one from the key you paste:
+  // keys starting with "AIza" use Gemini, keys starting with "hf_" use Hugging Face.
+  // If a model name stops working, change it here.
+  const GEMINI_MODEL = "gemini-2.5-flash";
+  const HF_URL = "https://router.huggingface.co/v1/chat/completions";
+  const HF_MODEL = "openai/gpt-oss-120b";
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // ---------- saved state (localStorage, with safe fallback) ----------
+  let state = { profile: null, plan: null, done: {}, earlier: 0 };
+  try {
+    const saved = localStorage.getItem("pathfinder");
+    if (saved) state = JSON.parse(saved);
+  } catch (e) {}
+  function save() {
+    try { localStorage.setItem("pathfinder", JSON.stringify(state)); } catch (e) {}
+  }
+
+  // ---------- sample plan (works without a key, good for the demo) ----------
+  const SAMPLE = {
+    target_role: "Full Stack Developer",
+    paths: [
+      { title: "Full Stack Developer", why: "Builds on your HTML, CSS and JavaScript." },
+      { title: "Frontend Engineer", why: "Fastest route from what you know today." }
+    ],
+    assessment: [
+      { skill: "HTML", score: 70 }, { skill: "CSS", score: 60 }, { skill: "JavaScript", score: 40 },
+      { skill: "Backend", score: 5 }, { skill: "Databases", score: 5 }, { skill: "Git", score: 10 }
+    ],
+    gaps: ["Backend development", "Databases", "APIs", "Git and GitHub"],
+    roadmap: [
+      { weeks: "1-3", focus: "JavaScript depth", tasks: ["Finish a JavaScript fundamentals course", "Build a to-do app", "Learn fetch and JSON"] },
+      { weeks: "4-6", focus: "React basics", tasks: ["Learn components and state", "Rebuild the to-do app in React"] },
+      { weeks: "7-9", focus: "Backend and databases", tasks: ["Build a REST API with Node", "Connect it to a database", "Learn Git and push to GitHub"] },
+      { weeks: "10-12", focus: "Full project", tasks: ["Build a full stack app", "Deploy it", "Write a clear README"] }
+    ],
+    projects: [
+      { title: "Expense tracker", description: "Add and view expenses with a small API and database.", skills: ["React", "APIs", "Databases"] },
+      { title: "Personal portfolio with blog", description: "A deployed site that shows your projects.", skills: ["Frontend", "Git"] }
+    ],
+    interview: [
+      { topic: "JavaScript basics", tip: "Practise closures, promises and array methods." },
+      { topic: "Explain your project", tip: "Prepare a 2 minute story: problem, choices, result." }
+    ],
+    next_step: "Today: build a small to-do app in plain JavaScript."
+  };
+
+  // ---------- AI ----------
+  const SHAPE = `{
+  "target_role": "the role this plan is for",
+  "paths": [ { "title": "career path", "why": "one sentence why it fits this student" } ],
+  "assessment": [ { "skill": "skill name", "score": 0-100 estimate of the student's current level } ],
+  "gaps": ["important missing skills"],
+  "roadmap": [ { "weeks": "1-3", "focus": "topic", "tasks": ["specific actionable task"] } ],
+  "projects": [ { "title": "project", "description": "one sentence", "skills": ["skills practised"] } ],
+  "interview": [ { "topic": "topic", "tip": "one practical tip" } ],
+  "next_step": "one concrete action for today"
+}`;
+
+  function profileText(p) {
+    return `- Education: ${p.branch}, ${p.year}
+- Interests: ${p.interests}
+- Current skills: ${p.skills}
+- Target role: ${p.goal || "Not sure (recommend 2 or 3 paths and pick the best as target_role)"}
+- Level: ${p.level}
+- Time: ${p.hours} hours per week for ${p.weeks} weeks`;
+  }
+
+  function buildPrompt(p) {
+    return `You are a career mentor for engineering students.
+Student profile:
+${profileText(p)}
+
+Return ONLY valid JSON in exactly this shape:
+${SHAPE}
+Rules: 2 to 3 paths. 5 to 8 assessment skills relevant to the target role. Roadmap covers all ${p.weeks} weeks in 4 to 6 phases with 2 to 4 tasks each, realistic for ${p.hours} hours per week. 3 projects matched to the student's level. 3 interview topics.`;
+  }
+
+  function adaptPrompt(p, doneTasks, weeksLeft, hours, note) {
+    return `You are a career mentor. A student is following a roadmap and needs it adjusted.
+Student profile:
+${profileText(p)}
+Target role: ${state.plan.target_role}
+Tasks already completed: ${doneTasks.length ? doneTasks.join("; ") : "none yet"}
+Now available: ${hours} hours per week for ${weeksLeft} weeks.
+Student note: ${note || "none"}
+
+Create a NEW plan for the remaining work only. Do not repeat completed tasks. Cut or reorder to fit the new time.
+Return ONLY valid JSON in exactly this shape:
+${SHAPE}
+Rules: roadmap covers all ${weeksLeft} weeks, 3 to 5 phases, 2 to 4 tasks each.`;
+  }
+
+  async function askAI(prompt, key) {
+    const useGemini = !key.startsWith("hf_");
+    let res;
+    if (useGemini) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+    } else {
+      res = await fetch(HF_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify({
+          model: HF_MODEL,
+          messages: [
+            { role: "system", content: "You reply with valid JSON only. No markdown, no extra text." },
+            { role: "user", content: prompt }
+          ]
+        })
+      });
+    }
+    if (!res.ok) {
+      let reason = "";
+      try { const e = await res.json(); reason = e.error?.message || e.error || ""; } catch (e) {}
+      throw new Error("AI request failed (" + res.status + "): " + reason);
+    }
+    const data = await res.json();
+    const text = useGemini
+      ? (data.candidates?.[0]?.content?.parts?.[0]?.text || "")
+      : (data.choices?.[0]?.message?.content || "");
+    // Keep only the JSON part, in case the model adds extra words.
+    const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+    return normalise(JSON.parse(json));
+  }
+
+  // Make sure every field exists so the screens never crash on odd AI output.
+  function normalise(p) {
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    return {
+      target_role: p.target_role || "Your target role",
+      paths: arr(p.paths), assessment: arr(p.assessment), gaps: arr(p.gaps),
+      roadmap: arr(p.roadmap).map((r) => ({ weeks: r.weeks || "", focus: r.focus || "", tasks: arr(r.tasks) })),
+      projects: arr(p.projects), interview: arr(p.interview), next_step: p.next_step || ""
+    };
+  }
+
+  // ---------- navigation ----------
+  function show(name) {
+    ["profile", "plan", "progress"].forEach((n) => {
+      $("screen-" + n).classList.toggle("hidden", n !== name);
+      $("nav-" + n).classList.toggle("active", n === name);
+    });
+    if (name === "plan") renderPlan();
+    if (name === "progress") renderProgress();
+    window.scrollTo(0, 0);
+  }
+  ["profile", "plan", "progress"].forEach((n) => $("nav-" + n).addEventListener("click", () => show(n)));
+
+  function enableNav() {
+    $("nav-plan").disabled = !state.plan;
+    $("nav-progress").disabled = !state.plan;
+  }
+
+  // ---------- progress maths ----------
+  function allTasks() {
+    const list = [];
+    state.plan.roadmap.forEach((ph, i) => ph.tasks.forEach((t, j) => list.push({ id: i + "-" + j, text: t })));
+    return list;
+  }
+  function doneCount() { return allTasks().filter((t) => state.done[t.id]).length; }
+
+  // ---------- screen 2: plan ----------
+  function card(title) {
+    const c = el("section", "card");
+    if (title) c.appendChild(el("h2", "", title));
+    return c;
+  }
+
+  function renderPlan() {
+    const root = $("screen-plan");
+    root.innerHTML = "";
+    const p = state.plan;
+
+    const top = card("Your plan for: " + p.target_role);
+    if (p.next_step) top.appendChild(el("p", "", p.next_step));
+    root.appendChild(top);
+
+    if (p.paths.length) {
+      const c = card("Career paths for you");
+      p.paths.forEach((x) => {
+        const d = el("div", "phase");
+        d.append(el("h3", "", x.title), el("div", "muted", x.why));
+        c.appendChild(d);
+      });
+      root.appendChild(c);
+    }
+
+    if (p.assessment.length) {
+      const c = card("Skill assessment");
+      p.assessment.forEach((s) => {
+        const row = el("div", "skillrow");
+        const bar = el("div", "bar");
+        const fill = el("span");
+        fill.style.width = Math.max(0, Math.min(100, Number(s.score) || 0)) + "%";
+        bar.appendChild(fill);
+        row.append(el("div", "name", s.skill), bar);
+        c.appendChild(row);
+      });
+      root.appendChild(c);
+    }
+
+    if (p.gaps.length) {
+      const c = card("Skill gaps to close");
+      p.gaps.forEach((g) => c.appendChild(el("span", "pill warn", g)));
+      root.appendChild(c);
+    }
+
+    const rm = card("Roadmap (tick tasks off as you go)");
+    p.roadmap.forEach((ph, i) => {
+      const d = el("div", "phase");
+      d.appendChild(el("h3", "", "Weeks " + ph.weeks + ": " + ph.focus));
+      ph.tasks.forEach((t, j) => {
+        const id = i + "-" + j;
+        const row = el("label", "task" + (state.done[id] ? " done" : ""));
+        const cb = document.createElement("input");
+        cb.type = "checkbox"; cb.checked = !!state.done[id];
+        cb.addEventListener("change", () => {
+          state.done[id] = cb.checked; save();
+          row.classList.toggle("done", cb.checked);
+        });
+        row.append(cb, el("span", "", t));
+        d.appendChild(row);
+      });
+      rm.appendChild(d);
+    });
+    root.appendChild(rm);
+
+    if (p.projects.length) {
+      const c = card("Projects for your portfolio");
+      p.projects.forEach((x) => {
+        const d = el("div", "phase");
+        d.append(el("h3", "", x.title), el("div", "muted", x.description));
+        (x.skills || []).forEach((s) => d.appendChild(el("span", "pill good", s)));
+        c.appendChild(d);
+      });
+      root.appendChild(c);
+    }
+
+    if (p.interview.length) {
+      const c = card("Prepare for opportunities");
+      p.interview.forEach((x) => {
+        const d = el("div", "phase");
+        d.append(el("h3", "", x.topic), el("div", "muted", x.tip));
+        c.appendChild(d);
+      });
+      root.appendChild(c);
+    }
+  }
+
+  // ---------- screen 3: progress + adapt ----------
+  function renderProgress() {
+    const root = $("screen-progress");
+    root.innerHTML = "";
+    const tasks = allTasks();
+    const done = doneCount();
+    const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+
+    const c = card("Your progress");
+    c.appendChild(el("div", "big", pct + "%"));
+    const bar = el("div", "bar"); const fill = el("span"); fill.style.width = pct + "%";
+    bar.appendChild(fill); c.appendChild(bar);
+    c.appendChild(el("p", "hint", done + " of " + tasks.length + " tasks done" +
+      (state.earlier ? " (plus " + state.earlier + " from earlier plans)" : "")));
+    const next = tasks.find((t) => !state.done[t.id]);
+    c.appendChild(el("p", "", next ? "Next up: " + next.text : "All tasks done. Great work!"));
+    root.appendChild(c);
+
+    const ph = card("By phase");
+    state.plan.roadmap.forEach((r, i) => {
+      const total = r.tasks.length;
+      const d = r.tasks.filter((_, j) => state.done[i + "-" + j]).length;
+      const row = el("div", "skillrow");
+      const b = el("div", "bar"); const f = el("span");
+      f.style.width = (total ? (d / total) * 100 : 0) + "%"; b.appendChild(f);
+      row.append(el("div", "name", "Weeks " + r.weeks), b, el("span", "muted", d + "/" + total));
+      ph.appendChild(row);
+    });
+    root.appendChild(ph);
+
+    // Innovation: adapt the plan when life happens
+    const ad = card("Fell behind or have more time?");
+    ad.appendChild(el("p", "hint", "The AI rebuilds the remaining plan around your completed tasks and new schedule."));
+    const row = el("div", "row");
+    const w = el("div"), h = el("div");
+    w.append(el("label", "first", "Weeks left"));
+    const wi = document.createElement("input"); wi.type = "number"; wi.min = 1;
+    wi.value = Math.max(2, (Number(state.profile?.weeks) || 12) - 3);
+    w.appendChild(wi);
+    h.append(el("label", "first", "Hours/week"));
+    const hi = document.createElement("input"); hi.type = "number"; hi.min = 1; hi.value = state.profile?.hours || 10;
+    h.appendChild(hi);
+    row.append(w, h); ad.appendChild(row);
+    ad.appendChild(el("label", "", "Anything to add? (optional)"));
+    const note = document.createElement("input"); note.placeholder = "e.g. exams next week, struggling with React";
+    ad.appendChild(note);
+    const btn = el("button", "", "Update my plan");
+    const msg = el("p", "hint");
+    btn.addEventListener("click", async () => {
+      const key = $("key").value.trim();
+      if (!key) { msg.className = "error"; msg.textContent = "Paste your API key on the Profile screen first."; return; }
+      btn.disabled = true; msg.className = "hint"; msg.textContent = "Rebuilding your plan...";
+      try {
+        const doneTasks = tasks.filter((t) => state.done[t.id]).map((t) => t.text);
+        const plan = await askAI(adaptPrompt(state.profile, doneTasks, wi.value, hi.value, note.value), key);
+        state.earlier += doneTasks.length;
+        state.plan = plan; state.done = {};
+        state.profile.weeks = wi.value; state.profile.hours = hi.value;
+        save(); show("plan");
+      } catch (e) {
+        msg.className = "error"; msg.textContent = e.message || "Something went wrong.";
+        btn.disabled = false;
+      }
+    });
+    ad.append(btn, msg);
+    root.appendChild(ad);
+
+    const reset = el("button", "secondary", "Start over with a new profile");
+    reset.addEventListener("click", () => {
+      state = { profile: null, plan: null, done: {}, earlier: 0 };
+      save(); enableNav(); show("profile");
+    });
+    root.appendChild(reset);
+  }
+
+  // ---------- screen 1: build ----------
+  async function build(useSample) {
+    const p = {
+      year: $("year").value, branch: $("branch").value.trim() || "Engineering",
+      interests: $("interests").value.trim(), skills: $("skills").value.trim(),
+      goal: $("goal").value.trim(), level: $("level").value,
+      hours: $("hours").value, weeks: $("weeks").value
+    };
+    const status = $("status");
+    status.className = "hint";
+
+    if (useSample) {
+      state = { profile: p, plan: SAMPLE, done: {}, earlier: 0 };
+      save(); enableNav(); show("plan"); return;
+    }
+    if (!p.skills || !p.interests) {
+      status.className = "error"; status.textContent = "Fill in your interests and skills first."; return;
+    }
+    const key = $("key").value.trim();
+    if (!key) {
+      status.className = "error"; status.textContent = "Paste your API key, or use the sample button."; return;
+    }
+    $("go").disabled = true;
+    status.textContent = "Building your plan...";
+    try {
+      const plan = await askAI(buildPrompt(p), key);
+      state = { profile: p, plan, done: {}, earlier: 0 };
+      save(); enableNav(); status.textContent = ""; show("plan");
+    } catch (e) {
+      status.className = "error";
+      status.textContent = e.message || "Something went wrong. Try again.";
+    } finally {
+      $("go").disabled = false;
+    }
+  }
+
+  $("go").addEventListener("click", () => build(false));
+  $("demo").addEventListener("click", () => build(true));
+
+  // Restore a saved plan if the page is reloaded.
+  enableNav();
+  if (state.plan) show("plan");
+</script>
+</body>
+</html>
