@@ -3,7 +3,7 @@ PathFinder AI is an AI-powered career development platform for students. It take
 
 ## Demo
 - Demo video: https://drive.google.com/file/d/1HI24xT3r5-oSUt6KSYTvlPbWQGVtZ409/view?usp=drivesdk
-- Live app: (GitHub Pages link)
+- Live app: https://github.com/Priyanga2712/pathfinder-ai
 - Note: The demo video uses the built-in sample data. Live AI generation works by pasting a Gemini or Hugging Face API key.
 
 ## Problem
